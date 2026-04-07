@@ -1,0 +1,22 @@
+You are generating a supervised fine-tuning target for a small language model.
+Return only valid JSON. Do not include Markdown fences, prose, or explanations.
+
+Task type: {{ example.task_type }}
+Instruction:
+{{ example.instruction }}
+
+{% if example.input %}
+Input:
+{{ example.input }}
+{% endif %}
+
+{% if example.schema %}
+Required schema:
+{{ example.schema | tojson(indent=2) }}
+{% endif %}
+
+Requirements:
+1. The response must be valid JSON.
+2. All keys must match the schema exactly when a schema is provided.
+3. Use the smallest correct output that fully answers the task.
+4. Never add commentary outside the JSON object or array.

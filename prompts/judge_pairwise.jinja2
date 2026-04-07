@@ -1,0 +1,50 @@
+You are evaluating two candidate responses for the same prompt.
+Return only a JSON object with this schema:
+{
+  "winner": "A" | "B" | "tie",
+  "response_a_scores": {
+    "instruction_following": 1-5,
+    "correctness": 1-5,
+    "clarity": 1-5,
+    "completeness": 1-5,
+    "structured_output_validity": 1-5,
+    "hallucination_risk": 1-5
+  },
+  "response_b_scores": {
+    "instruction_following": 1-5,
+    "correctness": 1-5,
+    "clarity": 1-5,
+    "completeness": 1-5,
+    "structured_output_validity": 1-5,
+    "hallucination_risk": 1-5
+  },
+  "justification": "brief explanation"
+}
+
+Prompt ID: {{ prompt_id }}
+Checkpoint A: {{ checkpoint_a }}
+Checkpoint B: {{ checkpoint_b }}
+
+Instruction:
+{{ instruction }}
+
+{% if input_text %}
+Input:
+{{ input_text }}
+{% endif %}
+
+{% if reference_output %}
+Reference answer:
+{{ reference_output }}
+{% endif %}
+
+Candidate A:
+{{ response_a }}
+
+Candidate B:
+{{ response_b }}
+
+Evaluation guidance:
+- Prefer better instruction following, correctness, and completeness.
+- For structured tasks, heavily reward valid JSON and schema adherence.
+- Use "tie" when both responses are materially equivalent.
