@@ -12,6 +12,11 @@ def load_training_rows(path: str | Path) -> list[dict[str, Any]]:
     return rows
 
 
+def is_adapter_checkpoint(model_name_or_path: str | Path) -> bool:
+    path = Path(model_name_or_path)
+    return path.exists() and (path / "adapter_config.json").exists()
+
+
 def run_qlora_stage(
     dataset_path: str | Path,
     base_model_name: str,
@@ -21,7 +26,7 @@ def run_qlora_stage(
 ) -> dict[str, Any]:
     import torch
     from datasets import Dataset
-    from peft import LoraConfig
+    from peft import LoraConfig, PeftConfig, PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     from trl import SFTConfig, SFTTrainer
 
@@ -34,24 +39,44 @@ def run_qlora_stage(
         bnb_4bit_quant_type="nf4",
         bnb_4bit_compute_dtype=torch.bfloat16,
     )
-    model = AutoModelForCausalLM.from_pretrained(
-        base_model_name,
-        trust_remote_code=True,
-        device_map="auto",
-        quantization_config=quantization_config,
-    )
+    continuing_from_adapter = is_adapter_checkpoint(base_model_name)
+    if continuing_from_adapter:
+        peft_checkpoint = PeftConfig.from_pretrained(base_model_name)
+        base_model = AutoModelForCausalLM.from_pretrained(
+            peft_checkpoint.base_model_name_or_path,
+            trust_remote_code=True,
+            device_map="auto",
+            quantization_config=quantization_config,
+        )
+        model = PeftModel.from_pretrained(
+            base_model,
+            base_model_name,
+            is_trainable=True,
+        )
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            base_model_name,
+            trust_remote_code=True,
+            device_map="auto",
+            quantization_config=quantization_config,
+        )
     tokenizer = AutoTokenizer.from_pretrained(base_model_name, trust_remote_code=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "right"
+    if bool(training_config.get("gradient_checkpointing", True)):
+        model.config.use_cache = False
 
-    peft_config = LoraConfig(
-        r=lora_config["r"],
-        lora_alpha=lora_config["alpha"],
-        lora_dropout=lora_config["dropout"],
-        target_modules=lora_config["target_modules"],
-        bias="none",
-        task_type="CAUSAL_LM",
-    )
+    peft_config = None
+    if not continuing_from_adapter:
+        peft_config = LoraConfig(
+            r=lora_config["r"],
+            lora_alpha=lora_config["alpha"],
+            lora_dropout=lora_config["dropout"],
+            target_modules=lora_config["target_modules"],
+            bias="none",
+            task_type="CAUSAL_LM",
+        )
     trainer = SFTTrainer(
         model=model,
         tokenizer=tokenizer,
@@ -79,6 +104,7 @@ def run_qlora_stage(
     metrics = dict(train_result.metrics)
     metrics["train_examples"] = len(rows)
     metrics["base_model_name"] = base_model_name
+    metrics["continued_from_adapter"] = continuing_from_adapter
     metrics["output_dir"] = str(Path(output_dir).resolve())
     write_json(Path(output_dir) / "train_metrics.json", metrics)
     return metrics

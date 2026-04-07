@@ -4,7 +4,7 @@
 
 This project studies whether sequential fine-tuning improves structured JSON behavior without erasing general instruction-following ability. The pipeline uses a small student model, first fine-tuned on an Alpaca-style instruction dataset and then continued on a teacher-generated JSON instruct dataset. The central question is whether Stage 2 imitation learning improves structured-output reliability while preserving the gains from Stage 1, or whether catastrophic forgetting harms general capability.
 
-This report is organized as a GitHub-blog-style write-up and is meant to be updated with final metrics from the UTSA HPC runs. The methodology, pipeline design, prompt templates, and analysis framework are already documented below. Replace the placeholder values with your measured checkpoint outputs before submission.
+This report is organized as a GitHub-blog-style write-up and is meant to be updated with final metrics from the UTSA HPC runs. The repository now includes the benchmark generator, the end-to-end training/evaluation pipeline, and a three-checkpoint summary script. Replace the placeholder values below with your measured checkpoint outputs before submission.
 
 ## 1. Methodology
 
@@ -38,7 +38,7 @@ Stage 2 uses teacher-generated JSON outputs across five structured-output task f
 4. JSON repair
 5. Tool-call argument generation
 
-Each seed prompt is authored manually, sent to a stronger teacher model, validated for JSON correctness, and stored as a training example in the same `instruction/input/output` schema used in Stage 1. Invalid JSON responses are discarded or regenerated.
+The repository includes a deterministic generator that creates a full JSON benchmark seed file with 250 train prompts and 100 held-out evaluation prompts across the five required task families. Each seed prompt is then sent to a stronger teacher model, validated for JSON correctness, and stored as a training example in the same `instruction/input/output` schema used in Stage 1. Invalid JSON responses are discarded or regenerated.
 
 ### Training Design
 
@@ -46,7 +46,7 @@ Both training stages use QLoRA. The Stage 1 run fine-tunes the base student mode
 
 ### Teacher and Judge Models
 
-The teacher and judge are configured as `Llama-3.1-70B-Instruct`-class models accessed through an OpenAI-compatible API. The teacher creates high-quality JSON demonstrations for supervised fine-tuning. The judge evaluates pairwise checkpoint outputs using a structured JSON rubric with dimensions for instruction following, correctness, clarity, completeness, structured-output validity, and hallucination risk.
+The teacher and judge are configured as `Llama-3.1-70B-Instruct`-class models accessed through an OpenAI-compatible API. The teacher creates high-quality JSON demonstrations for supervised fine-tuning. The judge evaluates pairwise checkpoint outputs using a structured JSON rubric with dimensions for instruction following, correctness, clarity, completeness, structured-output validity, and hallucination risk. Response order is randomized before each judge call and remapped afterward to reduce ordering bias.
 
 ### UTSA HPC Setup
 
@@ -96,7 +96,8 @@ Use this section to insert:
 - win/tie rates for Checkpoint 0 vs 1 and Checkpoint 1 vs 2,
 - a table of ROUGE and BERTScore by checkpoint,
 - a short interpretation of whether Stage 1 improved instruction following,
-- a short interpretation of whether Stage 2 preserved those gains.
+- a short interpretation of whether Stage 2 preserved those gains,
+- and a by-category summary using the automatically generated `by_category` metrics.
 
 ### JSON Evaluation
 
@@ -106,7 +107,8 @@ The structured-output benchmark measures:
 - schema compliance,
 - exact-match accuracy,
 - field-level F1,
-- common failure modes.
+- common failure modes,
+- and per-task-type breakdowns generated automatically in the JSON summary.
 
 Suggested final table:
 
@@ -135,6 +137,12 @@ Recommended ablation table:
 | Stage 2 LR = 1e-5 | TODO | TODO | TODO | TODO |
 | Stage 2 LR = 5e-6 | TODO | TODO | TODO | TODO |
 
+Ready-to-run ablation configs are included in:
+
+- `configs/ablations/stage2_lr_2e5.yaml`
+- `configs/ablations/stage2_lr_5e6.yaml`
+- `configs/ablations/stage2_epochs_1.yaml`
+
 ## 3. Analysis
 
 ### Forgetting vs Retention
@@ -145,6 +153,13 @@ The key analytical comparison is between Checkpoint 1 and Checkpoint 2 on the he
 - the change in ROUGE-L and BERTScore,
 - which prompt categories regressed most,
 - whether structured-output gains justified any observed degradation.
+
+The helper script `scripts/build_three_checkpoint_summary.py` writes:
+
+- `artifacts/summary/three_checkpoint_summary.json`
+- `artifacts/summary/three_checkpoint_summary.md`
+
+These files contain the three-checkpoint comparison table, Stage 1 -> Stage 2 deltas, and category-level forgetting summaries that can be pasted directly into this report.
 
 Suggested interpretation questions:
 

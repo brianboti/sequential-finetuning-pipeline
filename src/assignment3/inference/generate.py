@@ -6,6 +6,11 @@ from typing import Any
 from assignment3.utils.io import read_jsonl, write_jsonl
 
 
+def is_adapter_checkpoint(model_name_or_path: str | Path) -> bool:
+    path = Path(model_name_or_path)
+    return path.exists() and (path / "adapter_config.json").exists()
+
+
 def build_generation_prompt(example: dict[str, Any]) -> str:
     chunks = [
         "### Instruction:",
@@ -24,23 +29,40 @@ def run_generation(
     generation_config: dict[str, Any],
 ) -> dict[str, Any]:
     import torch
+    from peft import PeftConfig, PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     rows = read_jsonl(prompts_path)
     tokenizer = AutoTokenizer.from_pretrained(model_name_or_path, trust_remote_code=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name_or_path,
-        trust_remote_code=True,
-        device_map="auto",
-        torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
-    )
+    tokenizer.padding_side = "left"
+    torch_dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
+    if is_adapter_checkpoint(model_name_or_path):
+        peft_config = PeftConfig.from_pretrained(model_name_or_path)
+        base_model = AutoModelForCausalLM.from_pretrained(
+            peft_config.base_model_name_or_path,
+            trust_remote_code=True,
+            device_map="auto",
+            torch_dtype=torch_dtype,
+        )
+        model = PeftModel.from_pretrained(base_model, model_name_or_path)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            model_name_or_path,
+            trust_remote_code=True,
+            device_map="auto",
+            torch_dtype=torch_dtype,
+        )
+    model.eval()
+    target_device = getattr(model, "device", None)
+    if target_device is None:
+        target_device = next(model.parameters()).device
 
     predictions: list[dict[str, Any]] = []
     for row in rows:
         prompt = build_generation_prompt(row)
-        encoded = tokenizer(prompt, return_tensors="pt").to(model.device)
+        encoded = tokenizer(prompt, return_tensors="pt").to(target_device)
         generated = model.generate(
             **encoded,
             max_new_tokens=int(generation_config["max_new_tokens"]),
@@ -57,8 +79,12 @@ def run_generation(
                 "prompt_id": row["prompt_id"],
                 "instruction": row["instruction"],
                 "input": row.get("input", ""),
+                "category": row.get("category") or row.get("metadata", {}).get("category"),
+                "task_type": row.get("task_type"),
+                "schema": row.get("schema"),
                 "reference_output": row.get("output", ""),
                 "prediction": prediction,
+                "metadata": row.get("metadata", {}),
             }
         )
     write_jsonl(output_path, predictions)

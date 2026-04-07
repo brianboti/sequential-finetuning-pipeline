@@ -16,6 +16,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--checkpoint-b", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--summary-output", default=None)
+    parser.add_argument("--seed", type=int, default=None)
     return parser.parse_args()
 
 
@@ -30,6 +31,7 @@ def main() -> None:
         checkpoint_a=args.checkpoint_a,
         checkpoint_b=args.checkpoint_b,
         output_path=resolve_path(config, args.output),
+        seed=int(args.seed if args.seed is not None else config["project"]["seed"]),
     )
     if args.summary_output:
         write_json(resolve_path(config, args.summary_output), summary)

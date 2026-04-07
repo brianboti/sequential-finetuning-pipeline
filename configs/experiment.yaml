@@ -14,7 +14,7 @@ data:
   alpaca_train_path: data/processed/alpaca_train.jsonl
   alpaca_eval_path: data/eval/alpaca_eval.jsonl
   alpaca_eval_size: 100
-  json_seed_prompts_path: data/raw/json_prompt_seed_examples.jsonl
+  json_seed_prompts_path: data/raw/json_prompt_seed_dataset.jsonl
   json_train_path: data/processed/json_instruct_train.jsonl
   json_eval_path: data/eval/json_eval.jsonl
   json_eval_size: 100

@@ -1,0 +1,70 @@
+project:
+  name: assignment3_stage2_lr_2e5
+  seed: 42
+  root_dir: .
+
+models:
+  student_base: microsoft/Phi-3.5-mini-instruct
+  teacher: meta-llama/Llama-3.1-70B-Instruct
+  judge: meta-llama/Llama-3.1-70B-Instruct
+
+data:
+  alpaca_source: tatsu-lab/alpaca
+  alpaca_source_split: train
+  alpaca_train_path: data/processed/alpaca_train.jsonl
+  alpaca_eval_path: data/eval/alpaca_eval.jsonl
+  alpaca_eval_size: 100
+  json_seed_prompts_path: data/raw/json_prompt_seed_dataset.jsonl
+  json_train_path: data/processed/json_instruct_train.jsonl
+  json_eval_path: data/eval/json_eval.jsonl
+  json_eval_size: 100
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+training:
+  stage1:
+    output_dir: outputs/checkpoint_1_alpaca
+    learning_rate: 2.0e-5
+    num_train_epochs: 2
+    per_device_train_batch_size: 2
+    gradient_accumulation_steps: 8
+    max_seq_length: 1024
+    logging_steps: 10
+    save_steps: 100
+    bf16: true
+    gradient_checkpointing: true
+    report_to: []
+  stage2:
+    output_dir: outputs/ablation_stage2_lr_2e5
+    learning_rate: 2.0e-5
+    num_train_epochs: 2
+    per_device_train_batch_size: 2
+    gradient_accumulation_steps: 8
+    max_seq_length: 1024
+    logging_steps: 10
+    save_steps: 100
+    bf16: true
+    gradient_checkpointing: true
+    report_to: []
+
+generation:
+  max_new_tokens: 512
+  do_sample: false
+  temperature: 0.0
+  top_p: 1.0
+
+prompts:
+  teacher_generation: prompts/teacher_json_generation.jinja2
+  judge_pairwise: prompts/judge_pairwise.jinja2
+  student_system: prompts/student_formatting_system.txt

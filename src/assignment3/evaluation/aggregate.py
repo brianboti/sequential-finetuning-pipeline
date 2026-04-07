@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from collections import defaultdict
 from statistics import mean
 from typing import Any
 
@@ -30,20 +31,33 @@ def compute_bertscore(predictions: list[str], references: list[str]) -> dict[str
     }
 
 
-def aggregate_alpaca_metrics(predictions_path: str | Path, output_path: str | Path | None = None) -> dict[str, Any]:
-    rows = read_jsonl(predictions_path)
+def aggregate_row_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     predictions = [row["prediction"] for row in rows]
     references = [row.get("reference_output", "") for row in rows]
     completed = sum(1 for row in rows if row["prediction"].strip())
     lengths = [len(row["prediction"].split()) for row in rows]
-
-    metrics: dict[str, Any] = {
+    return {
         **compute_rouge(predictions, references),
         **compute_bertscore(predictions, references),
         "avg_output_tokens": mean(lengths) if lengths else 0.0,
         "task_completion_rate": completed / len(rows) if rows else 0.0,
         "num_examples": len(rows),
     }
+
+
+def aggregate_alpaca_metrics(predictions_path: str | Path, output_path: str | Path | None = None) -> dict[str, Any]:
+    rows = read_jsonl(predictions_path)
+    metrics: dict[str, Any] = aggregate_row_metrics(rows)
+    grouped_rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        category = row.get("category") or row.get("metadata", {}).get("category")
+        if category:
+            grouped_rows[str(category)].append(row)
+    if grouped_rows:
+        metrics["by_category"] = {
+            category: aggregate_row_metrics(category_rows)
+            for category, category_rows in sorted(grouped_rows.items())
+        }
     if output_path is not None:
         write_json(output_path, metrics)
     return metrics

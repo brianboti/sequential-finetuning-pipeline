@@ -20,5 +20,6 @@ pip install --upgrade pip
 pip install -r requirements.txt
 pip install -e .
 
+python scripts/generate_json_seed_dataset.py --output data/raw/json_prompt_seed_dataset.jsonl
 python scripts/build_json_instruct.py --config configs/experiment.yaml
 python scripts/train_stage2.py --config configs/experiment.yaml

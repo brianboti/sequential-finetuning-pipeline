@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 
 from assignment3.config import load_config, resolve_path
+from assignment3.evaluation.judge import JUDGE_DIMENSIONS
 from assignment3.evaluation.aggregate import aggregate_alpaca_metrics, combine_experiment_results
 from assignment3.evaluation.json_metrics import evaluate_json_predictions
 from assignment3.utils.io import read_jsonl
@@ -35,11 +36,53 @@ def main() -> None:
         output_path=json_metrics_path,
     )
     judge_rows = read_jsonl(resolve_path(config, args.judge_output))
+    wins_a = sum(1 for row in judge_rows if row.get("winner") == "A")
+    wins_b = sum(1 for row in judge_rows if row.get("winner") == "B")
+    ties = sum(1 for row in judge_rows if row.get("winner") == "tie")
     judge_summary = {
         "num_examples": len(judge_rows),
-        "wins_a": sum(1 for row in judge_rows if row.get("winner") == "A"),
-        "wins_b": sum(1 for row in judge_rows if row.get("winner") == "B"),
-        "ties": sum(1 for row in judge_rows if row.get("winner") == "tie"),
+        "wins_a": wins_a,
+        "wins_b": wins_b,
+        "ties": ties,
+        "win_rate_a": wins_a / len(judge_rows) if judge_rows else 0.0,
+        "win_rate_b": wins_b / len(judge_rows) if judge_rows else 0.0,
+        "tie_rate": ties / len(judge_rows) if judge_rows else 0.0,
+        "avg_response_a_scores": {
+            dimension: (
+                sum(
+                    float(row.get("response_a_scores", {}).get(dimension, 0.0))
+                    for row in judge_rows
+                    if row.get("response_a_scores", {}).get(dimension) is not None
+                )
+                / max(
+                    1,
+                    sum(
+                        1
+                        for row in judge_rows
+                        if row.get("response_a_scores", {}).get(dimension) is not None
+                    ),
+                )
+            )
+            for dimension in JUDGE_DIMENSIONS
+        },
+        "avg_response_b_scores": {
+            dimension: (
+                sum(
+                    float(row.get("response_b_scores", {}).get(dimension, 0.0))
+                    for row in judge_rows
+                    if row.get("response_b_scores", {}).get(dimension) is not None
+                )
+                / max(
+                    1,
+                    sum(
+                        1
+                        for row in judge_rows
+                        if row.get("response_b_scores", {}).get(dimension) is not None
+                    ),
+                )
+            )
+            for dimension in JUDGE_DIMENSIONS
+        },
     }
     summary = combine_experiment_results(
         alpaca_metrics_path=alpaca_metrics_path,

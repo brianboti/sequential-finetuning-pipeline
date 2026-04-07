@@ -26,3 +26,46 @@ python scripts/run_inference.py --config configs/experiment.yaml --checkpoint st
 python scripts/run_inference.py --config configs/experiment.yaml --checkpoint baseline --eval-suite json
 python scripts/run_inference.py --config configs/experiment.yaml --checkpoint stage1 --eval-suite json
 python scripts/run_inference.py --config configs/experiment.yaml --checkpoint stage2 --eval-suite json
+
+python scripts/run_judge_eval.py \
+  --config configs/experiment.yaml \
+  --responses-a artifacts/baseline_outputs/alpaca_predictions.jsonl \
+  --responses-b artifacts/checkpoint_1_outputs/alpaca_predictions.jsonl \
+  --checkpoint-a checkpoint_0_base \
+  --checkpoint-b checkpoint_1_alpaca \
+  --output artifacts/judge_scores/checkpoint0_vs_checkpoint1.jsonl \
+  --summary-output artifacts/summary/checkpoint0_vs_checkpoint1_summary.json
+
+python scripts/run_judge_eval.py \
+  --config configs/experiment.yaml \
+  --responses-a artifacts/checkpoint_1_outputs/alpaca_predictions.jsonl \
+  --responses-b artifacts/checkpoint_2_outputs/alpaca_predictions.jsonl \
+  --checkpoint-a checkpoint_1_alpaca \
+  --checkpoint-b checkpoint_2_teacher_json \
+  --output artifacts/judge_scores/checkpoint1_vs_checkpoint2.jsonl \
+  --summary-output artifacts/summary/checkpoint1_vs_checkpoint2_summary.json
+
+python scripts/run_judge_eval.py \
+  --config configs/experiment.yaml \
+  --responses-a artifacts/baseline_outputs/alpaca_predictions.jsonl \
+  --responses-b artifacts/checkpoint_2_outputs/alpaca_predictions.jsonl \
+  --checkpoint-a checkpoint_0_base \
+  --checkpoint-b checkpoint_2_teacher_json \
+  --output artifacts/judge_scores/checkpoint0_vs_checkpoint2.jsonl \
+  --summary-output artifacts/summary/checkpoint0_vs_checkpoint2_summary.json
+
+python scripts/aggregate_results.py \
+  --config configs/experiment.yaml \
+  --alpaca-predictions artifacts/checkpoint_1_outputs/alpaca_predictions.jsonl \
+  --json-predictions artifacts/checkpoint_1_outputs/json_predictions.jsonl \
+  --judge-output artifacts/judge_scores/checkpoint0_vs_checkpoint1.jsonl \
+  --output artifacts/summary/checkpoint1_summary.json
+
+python scripts/aggregate_results.py \
+  --config configs/experiment.yaml \
+  --alpaca-predictions artifacts/checkpoint_2_outputs/alpaca_predictions.jsonl \
+  --json-predictions artifacts/checkpoint_2_outputs/json_predictions.jsonl \
+  --judge-output artifacts/judge_scores/checkpoint1_vs_checkpoint2.jsonl \
+  --output artifacts/summary/checkpoint2_summary.json
+
+python scripts/build_three_checkpoint_summary.py --config configs/experiment.yaml

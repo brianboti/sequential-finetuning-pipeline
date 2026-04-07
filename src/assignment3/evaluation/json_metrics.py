@@ -78,54 +78,61 @@ def classify_invalid_json(raw_text: str) -> str:
     return "other_invalid_json"
 
 
-def evaluate_json_predictions(
-    predictions_path: str | Path,
-    references_path: str | Path,
-    output_path: str | Path | None = None,
-) -> dict[str, Any]:
-    predictions, references = load_predictions_and_refs(predictions_path, references_path)
+def initialize_metric_state() -> dict[str, Any]:
+    return {
+        "total": 0,
+        "valid_count": 0,
+        "schema_match_count": 0,
+        "exact_match_count": 0,
+        "true_positive": 0,
+        "predicted_total": 0,
+        "reference_total": 0,
+        "error_taxonomy": Counter(),
+    }
 
-    total = len(predictions)
-    valid_count = 0
-    schema_match_count = 0
-    exact_match_count = 0
-    true_positive = 0
-    predicted_total = 0
-    reference_total = 0
-    error_taxonomy: Counter[str] = Counter()
 
-    for row in predictions:
-        reference = references[row["prompt_id"]]
-        reference_json = parse_json(reference["output"])
+def update_metric_state(state: dict[str, Any], prediction_row: dict[str, Any], reference_row: dict[str, Any]) -> None:
+    state["total"] += 1
+    reference_json = parse_json(reference_row["output"])
 
-        try:
-            predicted_json = parse_json(row["prediction"])
-            valid_count += 1
-        except json.JSONDecodeError:
-            error_taxonomy[classify_invalid_json(row["prediction"])] += 1
-            continue
+    try:
+        predicted_json = parse_json(prediction_row["prediction"])
+        state["valid_count"] += 1
+    except json.JSONDecodeError:
+        state["error_taxonomy"][classify_invalid_json(prediction_row["prediction"])] += 1
+        return
 
-        if matches_schema(predicted_json, reference.get("schema")):
-            schema_match_count += 1
-        else:
-            error_taxonomy["wrong_type_or_keys"] += 1
+    if matches_schema(predicted_json, reference_row.get("schema")):
+        state["schema_match_count"] += 1
+    else:
+        state["error_taxonomy"]["wrong_type_or_keys"] += 1
 
-        if canonical_json(predicted_json) == canonical_json(reference_json):
-            exact_match_count += 1
+    if canonical_json(predicted_json) == canonical_json(reference_json):
+        state["exact_match_count"] += 1
 
-        predicted_fields = flatten_json(predicted_json)
-        reference_fields = flatten_json(reference_json)
-        predicted_total += len(predicted_fields)
-        reference_total += len(reference_fields)
-        true_positive += sum(
-            1 for key, value in predicted_fields.items() if reference_fields.get(key) == value
-        )
+    predicted_fields = flatten_json(predicted_json)
+    reference_fields = flatten_json(reference_json)
+    state["predicted_total"] += len(predicted_fields)
+    state["reference_total"] += len(reference_fields)
+    state["true_positive"] += sum(
+        1 for key, value in predicted_fields.items() if reference_fields.get(key) == value
+    )
+
+
+def finalize_metric_state(state: dict[str, Any]) -> dict[str, Any]:
+    total = int(state["total"])
+    valid_count = int(state["valid_count"])
+    schema_match_count = int(state["schema_match_count"])
+    exact_match_count = int(state["exact_match_count"])
+    true_positive = int(state["true_positive"])
+    predicted_total = int(state["predicted_total"])
+    reference_total = int(state["reference_total"])
 
     precision = true_positive / predicted_total if predicted_total else 0.0
     recall = true_positive / reference_total if reference_total else 0.0
     field_f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
 
-    metrics = {
+    return {
         "num_examples": total,
         "json_validity_rate": valid_count / total if total else 0.0,
         "schema_compliance_rate_total": schema_match_count / total if total else 0.0,
@@ -134,7 +141,29 @@ def evaluate_json_predictions(
         "field_level_precision": precision,
         "field_level_recall": recall,
         "field_level_f1": field_f1,
-        "error_taxonomy": dict(error_taxonomy),
+        "error_taxonomy": dict(state["error_taxonomy"]),
+    }
+
+
+def evaluate_json_predictions(
+    predictions_path: str | Path,
+    references_path: str | Path,
+    output_path: str | Path | None = None,
+) -> dict[str, Any]:
+    predictions, references = load_predictions_and_refs(predictions_path, references_path)
+    overall_state = initialize_metric_state()
+    by_task_state: dict[str, dict[str, Any]] = {}
+    for row in predictions:
+        reference = references[row["prompt_id"]]
+        task_type = str(reference.get("task_type") or row.get("task_type") or "unknown")
+        update_metric_state(overall_state, row, reference)
+        by_task_state.setdefault(task_type, initialize_metric_state())
+        update_metric_state(by_task_state[task_type], row, reference)
+
+    metrics = finalize_metric_state(overall_state)
+    metrics["by_task_type"] = {
+        task_type: finalize_metric_state(state)
+        for task_type, state in sorted(by_task_state.items())
     }
     if output_path is not None:
         write_json(output_path, metrics)

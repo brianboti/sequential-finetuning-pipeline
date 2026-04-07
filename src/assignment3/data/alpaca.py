@@ -1,23 +1,49 @@
 from __future__ import annotations
 
 import random
+import re
 from pathlib import Path
 from typing import Any
 
 from assignment3.utils.io import write_jsonl
 
 
+CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
+    ("summarization", ("summarize", "summary", "tl;dr", "main points")),
+    ("rewriting", ("rewrite", "rephrase", "edit", "improve", "polish")),
+    ("brainstorming", ("brainstorm", "ideas", "creative", "story", "poem")),
+    ("classification", ("classify", "label", "categorize", "sentiment")),
+    ("extraction", ("extract", "list", "identify", "find all")),
+    ("qa", ("what", "who", "when", "where", "why", "how", "question", "answer")),
+]
+
+
+def infer_instruction_category(record: dict[str, Any], instruction: str) -> str:
+    explicit = record.get("category") or record.get("task_type")
+    if explicit:
+        return str(explicit).strip().lower().replace(" ", "_")
+
+    normalized = re.sub(r"\s+", " ", instruction.strip().lower())
+    for category, keywords in CATEGORY_PATTERNS:
+        if any(keyword in normalized for keyword in keywords):
+            return category
+    return "general_generation"
+
+
 def normalize_alpaca_record(record: dict[str, Any], record_id: int) -> dict[str, Any]:
     instruction = record.get("instruction") or record.get("prompt") or record.get("question") or ""
     user_input = record.get("input") or record.get("context") or ""
     output = record.get("output") or record.get("response") or record.get("answer") or ""
+    category = infer_instruction_category(record, str(instruction))
     return {
         "prompt_id": record.get("id") or f"alpaca_{record_id:05d}",
         "instruction": str(instruction).strip(),
         "input": str(user_input).strip(),
         "output": str(output).strip(),
+        "category": category,
         "metadata": {
             "source": record.get("source", "alpaca"),
+            "category": category,
         },
     }
 
