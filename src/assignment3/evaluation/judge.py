@@ -32,7 +32,7 @@ class JudgeClient:
 
         self.client = OpenAI(
             api_key=os.getenv("OPENAI_API_KEY"),
-            base_url=os.getenv("OPENAI_BASE_URL") or None,
+            base_url=os.getenv("OPENAI_BASE_URL") or os.getenv("UTSA_BASE_URL") or None,
         )
         self.model_name = model_name
         self.temperature = temperature

@@ -46,6 +46,7 @@ def main() -> None:
         prompts_path=resolve_path(config, prompts_path),
         output_path=resolve_path(config, output_path),
         generation_config=config["generation"],
+        prompt_template_path=resolve_path(config, config["prompts"]["student_inference"]),
     )
     print(result)
 

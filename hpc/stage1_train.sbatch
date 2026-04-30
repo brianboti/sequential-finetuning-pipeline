@@ -13,6 +13,7 @@ module purge
 module load cuda
 
 cd "${SLURM_SUBMIT_DIR}"
+mkdir -p artifacts/training_logs artifacts/summary
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -20,5 +21,8 @@ pip install --upgrade pip
 pip install -r requirements.txt
 pip install -e .
 
+python -V
+nvidia-smi || true
+python scripts/validate_assignment3.py
 python scripts/prepare_alpaca.py --config configs/experiment.yaml
 python scripts/train_stage1.py --config configs/experiment.yaml

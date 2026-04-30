@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from assignment3.utils.io import read_jsonl, write_json
-from assignment3.utils.json_utils import canonical_json, parse_json
+from assignment3.utils.json_utils import canonical_json, parse_json_strict
 
 
 TYPE_ALIASES = {
@@ -44,27 +44,55 @@ def flatten_json(value: Any, prefix: str = "") -> dict[str, str]:
     return flattened
 
 
-def matches_schema(candidate: Any, schema: Any) -> bool:
+def matches_type(candidate: Any, expected: Any) -> bool:
+    if expected is bool:
+        return isinstance(candidate, bool)
+    if expected is int:
+        return isinstance(candidate, int) and not isinstance(candidate, bool)
+    if expected is float:
+        return isinstance(candidate, float) and not isinstance(candidate, bool)
+    if expected == (int, float):
+        return isinstance(candidate, (int, float)) and not isinstance(candidate, bool)
+    return isinstance(candidate, expected)
+
+
+def schema_mismatch_reason(candidate: Any, schema: Any) -> str | None:
     if schema is None:
-        return True
+        return None
     if isinstance(schema, str):
         expected = TYPE_ALIASES.get(schema.lower())
         if expected is None:
-            return True
-        return isinstance(candidate, expected)
+            return None
+        return None if matches_type(candidate, expected) else "wrong_type"
     if isinstance(schema, list):
         if not isinstance(candidate, list):
-            return False
+            return "wrong_type"
         if not schema:
-            return True
-        return all(matches_schema(item, schema[0]) for item in candidate)
+            return None
+        for item in candidate:
+            reason = schema_mismatch_reason(item, schema[0])
+            if reason is not None:
+                return reason
+        return None
     if isinstance(schema, dict):
         if not isinstance(candidate, dict):
-            return False
-        if set(candidate.keys()) != set(schema.keys()):
-            return False
-        return all(matches_schema(candidate[key], schema[key]) for key in schema)
-    return True
+            return "wrong_type"
+        missing_keys = set(schema) - set(candidate)
+        if missing_keys:
+            return "missing_keys"
+        extra_fields = set(candidate) - set(schema)
+        if extra_fields:
+            return "extra_fields"
+        for key in schema:
+            reason = schema_mismatch_reason(candidate[key], schema[key])
+            if reason is not None:
+                return reason
+        return None
+    return None
+
+
+def matches_schema(candidate: Any, schema: Any) -> bool:
+    return schema_mismatch_reason(candidate, schema) is None
 
 
 def classify_invalid_json(raw_text: str) -> str:
@@ -87,25 +115,29 @@ def initialize_metric_state() -> dict[str, Any]:
         "true_positive": 0,
         "predicted_total": 0,
         "reference_total": 0,
+        "extraction_true_positive": 0,
+        "extraction_predicted_total": 0,
+        "extraction_reference_total": 0,
         "error_taxonomy": Counter(),
     }
 
 
 def update_metric_state(state: dict[str, Any], prediction_row: dict[str, Any], reference_row: dict[str, Any]) -> None:
     state["total"] += 1
-    reference_json = parse_json(reference_row["output"])
+    reference_json = parse_json_strict(reference_row["output"])
 
     try:
-        predicted_json = parse_json(prediction_row["prediction"])
+        predicted_json = parse_json_strict(prediction_row["prediction"])
         state["valid_count"] += 1
     except json.JSONDecodeError:
         state["error_taxonomy"][classify_invalid_json(prediction_row["prediction"])] += 1
         return
 
-    if matches_schema(predicted_json, reference_row.get("schema")):
+    schema_reason = schema_mismatch_reason(predicted_json, reference_row.get("schema"))
+    if schema_reason is None:
         state["schema_match_count"] += 1
     else:
-        state["error_taxonomy"]["wrong_type_or_keys"] += 1
+        state["error_taxonomy"][schema_reason] += 1
 
     if canonical_json(predicted_json) == canonical_json(reference_json):
         state["exact_match_count"] += 1
@@ -117,6 +149,12 @@ def update_metric_state(state: dict[str, Any], prediction_row: dict[str, Any], r
     state["true_positive"] += sum(
         1 for key, value in predicted_fields.items() if reference_fields.get(key) == value
     )
+    if reference_row.get("task_type") == "json_extraction":
+        state["extraction_predicted_total"] += len(predicted_fields)
+        state["extraction_reference_total"] += len(reference_fields)
+        state["extraction_true_positive"] += sum(
+            1 for key, value in predicted_fields.items() if reference_fields.get(key) == value
+        )
 
 
 def finalize_metric_state(state: dict[str, Any]) -> dict[str, Any]:
@@ -127,10 +165,20 @@ def finalize_metric_state(state: dict[str, Any]) -> dict[str, Any]:
     true_positive = int(state["true_positive"])
     predicted_total = int(state["predicted_total"])
     reference_total = int(state["reference_total"])
+    extraction_true_positive = int(state["extraction_true_positive"])
+    extraction_predicted_total = int(state["extraction_predicted_total"])
+    extraction_reference_total = int(state["extraction_reference_total"])
 
     precision = true_positive / predicted_total if predicted_total else 0.0
     recall = true_positive / reference_total if reference_total else 0.0
     field_f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
+    extraction_precision = extraction_true_positive / extraction_predicted_total if extraction_predicted_total else 0.0
+    extraction_recall = extraction_true_positive / extraction_reference_total if extraction_reference_total else 0.0
+    extraction_field_f1 = (
+        2 * extraction_precision * extraction_recall / (extraction_precision + extraction_recall)
+        if (extraction_precision + extraction_recall)
+        else 0.0
+    )
 
     return {
         "num_examples": total,
@@ -141,6 +189,9 @@ def finalize_metric_state(state: dict[str, Any]) -> dict[str, Any]:
         "field_level_precision": precision,
         "field_level_recall": recall,
         "field_level_f1": field_f1,
+        "extraction_field_level_precision": extraction_precision,
+        "extraction_field_level_recall": extraction_recall,
+        "extraction_field_level_f1": extraction_field_f1,
         "error_taxonomy": dict(state["error_taxonomy"]),
     }
 

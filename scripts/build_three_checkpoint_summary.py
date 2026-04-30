@@ -45,6 +45,18 @@ def parse_args() -> argparse.Namespace:
         default="artifacts/judge_scores/checkpoint0_vs_checkpoint2.jsonl",
     )
     parser.add_argument(
+        "--json-judge-0v1",
+        default="artifacts/judge_scores/json_checkpoint0_vs_checkpoint1.jsonl",
+    )
+    parser.add_argument(
+        "--json-judge-1v2",
+        default="artifacts/judge_scores/json_checkpoint1_vs_checkpoint2.jsonl",
+    )
+    parser.add_argument(
+        "--json-judge-0v2",
+        default="artifacts/judge_scores/json_checkpoint0_vs_checkpoint2.jsonl",
+    )
+    parser.add_argument(
         "--output-json",
         default="artifacts/summary/three_checkpoint_summary.json",
     )
@@ -123,6 +135,10 @@ def category_deltas(
 
 def render_markdown(summary: dict[str, Any]) -> str:
     checkpoints = summary["checkpoints"]
+    judge_0v1 = summary["judge"].get("checkpoint0_vs_checkpoint1", {})
+    judge_1v2 = summary["judge"].get("checkpoint1_vs_checkpoint2", {})
+    judge_0v1_stage1 = f"{judge_0v1['win_rate_b']:.4f}" if "win_rate_b" in judge_0v1 else "n/a"
+    judge_1v2_stage2 = f"{judge_1v2['win_rate_b']:.4f}" if "win_rate_b" in judge_1v2 else "n/a"
     lines = [
         "# Three-Checkpoint Experiment Summary",
         "",
@@ -130,6 +146,12 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "",
         "| Metric | Checkpoint 0 | Checkpoint 1 | Checkpoint 2 |",
         "| --- | ---: | ---: | ---: |",
+        (
+            "| Alpaca judge win rate vs previous checkpoint | "
+            "n/a | "
+            f"{judge_0v1_stage1} | "
+            f"{judge_1v2_stage2} |"
+        ),
         (
             "| Alpaca ROUGE-L | "
             f"{checkpoints['checkpoint_0_base']['alpaca']['rougeL']:.4f} | "
@@ -156,9 +178,9 @@ def render_markdown(summary: dict[str, Any]) -> str:
         ),
         (
             "| JSON schema compliance | "
-            f"{checkpoints['checkpoint_0_base']['json']['schema_compliance_rate_total']:.4f} | "
-            f"{checkpoints['checkpoint_1_alpaca']['json']['schema_compliance_rate_total']:.4f} | "
-            f"{checkpoints['checkpoint_2_teacher_json']['json']['schema_compliance_rate_total']:.4f} |"
+            f"{checkpoints['checkpoint_0_base']['json']['schema_compliance_rate_valid_only']:.4f} | "
+            f"{checkpoints['checkpoint_1_alpaca']['json']['schema_compliance_rate_valid_only']:.4f} | "
+            f"{checkpoints['checkpoint_2_teacher_json']['json']['schema_compliance_rate_valid_only']:.4f} |"
         ),
         (
             "| JSON exact match | "
@@ -182,15 +204,26 @@ def render_markdown(summary: dict[str, Any]) -> str:
             f"{summary['forgetting_analysis']['alpaca_task_completion_change']:+.4f}"
         ),
     ]
-    judge_1v2 = summary["judge"].get("checkpoint1_vs_checkpoint2")
     if judge_1v2:
         lines.extend(
             [
                 (
-                    f"- Judge win rate in Checkpoint 1 vs Checkpoint 2: "
+                    f"- Alpaca judge win rate in Checkpoint 1 vs Checkpoint 2: "
                     f"A={judge_1v2['win_rate_a']:.4f}, "
                     f"B={judge_1v2['win_rate_b']:.4f}, "
                     f"tie={judge_1v2['tie_rate']:.4f}"
+                ),
+            ]
+        )
+    json_judge_1v2 = summary["judge"].get("json_checkpoint1_vs_checkpoint2")
+    if json_judge_1v2:
+        lines.extend(
+            [
+                (
+                    f"- JSON judge win rate in Checkpoint 1 vs Checkpoint 2: "
+                    f"A={json_judge_1v2['win_rate_a']:.4f}, "
+                    f"B={json_judge_1v2['win_rate_b']:.4f}, "
+                    f"tie={json_judge_1v2['tie_rate']:.4f}"
                 ),
             ]
         )
@@ -224,6 +257,9 @@ def main() -> None:
         ("checkpoint0_vs_checkpoint1", args.judge_0v1),
         ("checkpoint1_vs_checkpoint2", args.judge_1v2),
         ("checkpoint0_vs_checkpoint2", args.judge_0v2),
+        ("json_checkpoint0_vs_checkpoint1", args.json_judge_0v1),
+        ("json_checkpoint1_vs_checkpoint2", args.json_judge_1v2),
+        ("json_checkpoint0_vs_checkpoint2", args.json_judge_0v2),
     ):
         resolved = resolve_path(config, raw_path)
         if resolved.exists():

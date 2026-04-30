@@ -11,4 +11,4 @@
 `data/eval/`
 - Held-out evaluation sets used for checkpoint comparison.
 
-The default experiment config uses the generated full benchmark file so the held-out JSON evaluation set contains 100 prompts spanning all five required task families.
+The default experiment config generates 200 training prompts and 20 held-out prompts per task family. That gives 1,000 Stage 2 seed prompts plus a 100-prompt JSON evaluation set spanning all five required task families.

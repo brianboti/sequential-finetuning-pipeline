@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "assignment3-llm-finetuning"
 version = "0.1.0"
-description = "Two-stage QLoRA instruction tuning pipeline for Assignment 3."
+description = "Two-stage QLoRA instruction tuning and judge evaluation pipeline for Assignment 3."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

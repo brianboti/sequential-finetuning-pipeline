@@ -13,6 +13,7 @@ module purge
 module load cuda
 
 cd "${SLURM_SUBMIT_DIR}"
+mkdir -p artifacts/training_logs artifacts/summary
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -20,6 +21,9 @@ pip install --upgrade pip
 pip install -r requirements.txt
 pip install -e .
 
-python scripts/generate_json_seed_dataset.py --output data/raw/json_prompt_seed_dataset.jsonl
+python -V
+nvidia-smi || true
+python scripts/validate_assignment3.py
+python scripts/generate_json_seed_dataset.py --config configs/experiment.yaml
 python scripts/build_json_instruct.py --config configs/experiment.yaml
 python scripts/train_stage2.py --config configs/experiment.yaml

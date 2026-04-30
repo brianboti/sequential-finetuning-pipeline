@@ -1,0 +1,91 @@
+{
+  "checkpoints": {
+    "checkpoint_0_base": {
+      "alpaca": {
+        "rouge1": 0.41225505720649425,
+        "rouge2": 0.1981657128163908,
+        "rougeL": 0.2788419873937476,
+        "bertscore_f1": 0.822912335395813,
+        "task_completion_rate": 0.94,
+        "avg_output_length": 198.58,
+        "num_examples": 150
+      },
+      "json": {
+        "json_validity_rate": 0.48,
+        "schema_compliance_rate": 0.45,
+        "exact_match_accuracy": 0.11,
+        "field_level_f1": 0.12833333333333333,
+        "num_examples": 100
+      }
+    },
+    "checkpoint_1_alpaca": {
+      "alpaca": {
+        "rouge1": 0.41305748965176703,
+        "rouge2": 0.19887509518373797,
+        "rougeL": 0.279555485341269,
+        "bertscore_f1": 0.8225392699241638,
+        "task_completion_rate": 0.94,
+        "avg_output_length": 198.09333333333333,
+        "num_examples": 150
+      },
+      "json": {
+        "json_validity_rate": 0.58,
+        "schema_compliance_rate": 0.53,
+        "exact_match_accuracy": 0.12,
+        "field_level_f1": 0.115,
+        "num_examples": 100
+      }
+    },
+    "checkpoint_2_teacher_json": {
+      "alpaca": {
+        "rouge1": 0.41475126934835854,
+        "rouge2": 0.2051420636521999,
+        "rougeL": 0.28250211672136016,
+        "bertscore_f1": 0.8231632113456726,
+        "task_completion_rate": 0.9333333333333333,
+        "avg_output_length": 201.36666666666667,
+        "num_examples": 150
+      },
+      "json": {
+        "json_validity_rate": 0.56,
+        "schema_compliance_rate": 0.51,
+        "exact_match_accuracy": 0.12,
+        "field_level_f1": 0.12833333333333333,
+        "num_examples": 100
+      }
+    }
+  },
+  "judge": {
+    "checkpoint0_vs_checkpoint1": {
+      "num_examples": 142,
+      "checkpoint0_win_rate": 0.2746478873239437,
+      "checkpoint1_win_rate": 0.1619718309859155,
+      "tie_rate": 0.5633802816901409
+    },
+    "checkpoint1_vs_checkpoint2": {
+      "num_examples": 145,
+      "checkpoint1_win_rate": 0.1793103448275862,
+      "checkpoint2_win_rate": 0.2413793103448276,
+      "tie_rate": 0.5793103448275863
+    },
+    "checkpoint0_vs_checkpoint2": {
+      "num_examples": 137,
+      "checkpoint0_win_rate": 0.2773722627737226,
+      "checkpoint2_win_rate": 0.24087591240875914,
+      "tie_rate": 0.48175182481751827
+    },
+    "json_checkpoint1_vs_checkpoint2": {
+      "num_examples": 100,
+      "checkpoint1_win_rate": 0.19,
+      "checkpoint2_win_rate": 0.17,
+      "tie_rate": 0.64
+    }
+  },
+  "forgetting_analysis": {
+    "alpaca_rougeL_change": 0.0029466313800911707,
+    "alpaca_bertscore_f1_change": 0.0006239414215087891,
+    "alpaca_task_completion_change": -0.00666666666666671,
+    "direct_alpaca_judge_checkpoint2_minus_checkpoint1": 0.06206896551724139,
+    "json_validity_change": -0.019999999999999907
+  }
+}

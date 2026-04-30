@@ -48,3 +48,5 @@ Evaluation guidance:
 - Prefer better instruction following, correctness, and completeness.
 - For structured tasks, heavily reward valid JSON and schema adherence.
 - Use "tie" when both responses are materially equivalent.
+- For hallucination_risk, score 5 for lowest fabrication risk and 1 for highest fabrication risk.
+- Penalize commentary around JSON when the instruction asks for JSON only.

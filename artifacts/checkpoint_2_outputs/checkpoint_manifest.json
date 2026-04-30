@@ -1,0 +1,31 @@
+{
+  "checkpoint": "checkpoint_2_teacher_json",
+  "student_model": "microsoft/Phi-3.5-mini-instruct",
+  "training_stage": "Stage 2 JSON imitation QLoRA",
+  "continued_from": "checkpoint_1_alpaca",
+  "training_examples": 981,
+  "epochs": 2,
+  "learning_rate": 0.00002,
+  "effective_batch_size": 16,
+  "max_seq_length": 1024,
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": "all-linear"
+  },
+  "artifacts": {
+    "alpaca_predictions": "artifacts/checkpoint_2_outputs/alpaca_predictions.jsonl",
+    "json_predictions": "artifacts/checkpoint_2_outputs/json_predictions.jsonl",
+    "training_log": "artifacts/training_logs/stage2_train.log",
+    "loss_csv": "artifacts/training_logs/stage2_loss.csv"
+  },
+  "metrics": {
+    "alpaca_rougeL": 0.28250211672136016,
+    "alpaca_bertscore_f1": 0.8231632113456726,
+    "json_validity": 0.56,
+    "json_schema_compliance": 0.51,
+    "json_exact_match": 0.12,
+    "stage1_to_stage2_rougeL_delta": 0.0029466313800911707
+  }
+}

@@ -48,6 +48,16 @@ def normalize_alpaca_record(record: dict[str, Any], record_id: int) -> dict[str,
     }
 
 
+def is_valid_alpaca_record(record: dict[str, Any]) -> bool:
+    instruction = record.get("instruction", "").strip()
+    output = record.get("output", "").strip()
+    if len(instruction.split()) < 2 or not output:
+        return False
+    if instruction == output:
+        return False
+    return True
+
+
 def load_alpaca_source(source: str, split: str) -> list[dict[str, Any]]:
     from datasets import load_dataset
 
@@ -80,13 +90,16 @@ def prepare_alpaca_dataset(
     seed: int,
     max_examples: int | None = None,
 ) -> dict[str, int]:
-    examples = load_alpaca_source(source, split)
+    loaded_examples = load_alpaca_source(source, split)
     if max_examples is not None:
-        examples = examples[:max_examples]
+        loaded_examples = loaded_examples[:max_examples]
+    examples = [example for example in loaded_examples if is_valid_alpaca_record(example)]
     train_examples, eval_examples = split_examples(examples, eval_size=eval_size, seed=seed)
     write_jsonl(train_path, train_examples)
     write_jsonl(eval_path, eval_examples)
     return {
+        "loaded_examples": len(loaded_examples),
+        "removed_examples": len(loaded_examples) - len(examples),
         "train_examples": len(train_examples),
         "eval_examples": len(eval_examples),
     }

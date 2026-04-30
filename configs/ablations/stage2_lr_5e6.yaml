@@ -5,43 +5,42 @@ project:
 
 models:
   student_base: microsoft/Phi-3.5-mini-instruct
-  teacher: meta-llama/Llama-3.1-70B-Instruct
-  judge: meta-llama/Llama-3.1-70B-Instruct
+  teacher: llama-3.3-70b-instruct-awq
+  judge: llama-3.3-70b-instruct-awq
 
 data:
-  alpaca_source: tatsu-lab/alpaca
+  alpaca_source: yahma/alpaca-cleaned
   alpaca_source_split: train
   alpaca_train_path: data/processed/alpaca_train.jsonl
   alpaca_eval_path: data/eval/alpaca_eval.jsonl
-  alpaca_eval_size: 100
+  alpaca_eval_size: 150
   json_seed_prompts_path: data/raw/json_prompt_seed_dataset.jsonl
   json_train_path: data/processed/json_instruct_train.jsonl
   json_eval_path: data/eval/json_eval.jsonl
   json_eval_size: 100
+  json_train_per_task: 200
+  json_eval_per_task: 20
 
 lora:
   r: 16
   alpha: 32
   dropout: 0.05
-  target_modules:
-    - q_proj
-    - k_proj
-    - v_proj
-    - o_proj
-    - gate_proj
-    - up_proj
-    - down_proj
+  target_modules: all-linear
 
 training:
   stage1:
     output_dir: outputs/checkpoint_1_alpaca
     learning_rate: 2.0e-5
-    num_train_epochs: 2
-    per_device_train_batch_size: 2
-    gradient_accumulation_steps: 8
+    num_train_epochs: 3
+    per_device_train_batch_size: 4
+    gradient_accumulation_steps: 4
     max_seq_length: 1024
-    logging_steps: 10
-    save_steps: 100
+    warmup_ratio: 0.03
+    lr_scheduler_type: cosine
+    logging_steps: 50
+    save_steps: 500
+    save_total_limit: 2
+    optim: paged_adamw_8bit
     bf16: true
     gradient_checkpointing: true
     report_to: []
@@ -49,11 +48,15 @@ training:
     output_dir: outputs/ablation_stage2_lr_5e6
     learning_rate: 5.0e-6
     num_train_epochs: 2
-    per_device_train_batch_size: 2
-    gradient_accumulation_steps: 8
+    per_device_train_batch_size: 4
+    gradient_accumulation_steps: 4
     max_seq_length: 1024
-    logging_steps: 10
-    save_steps: 100
+    warmup_ratio: 0.03
+    lr_scheduler_type: cosine
+    logging_steps: 25
+    save_steps: 200
+    save_total_limit: 2
+    optim: paged_adamw_8bit
     bf16: true
     gradient_checkpointing: true
     report_to: []
@@ -65,6 +68,8 @@ generation:
   top_p: 1.0
 
 prompts:
+  sft_training: prompts/sft_training_example.jinja2
+  student_inference: prompts/student_inference.jinja2
   teacher_generation: prompts/teacher_json_generation.jinja2
   judge_pairwise: prompts/judge_pairwise.jinja2
   student_system: prompts/student_formatting_system.txt

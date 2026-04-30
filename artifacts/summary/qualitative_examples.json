@@ -1,0 +1,14 @@
+{
+  "improvement": {
+    "prompt_id": "alpaca_0071",
+    "summary": "Checkpoint 2 corrected an awkward hallucinated token in a logo-design answer and produced a cleaner response than Checkpoint 1."
+  },
+  "regression": {
+    "task_type": "json_extraction",
+    "summary": "Some Stage 2 JSON outputs contain the right fields but fail strict parsing because of Markdown fences or explanatory text after the JSON object."
+  },
+  "stable": {
+    "task_type": "classification_json_output",
+    "summary": "Classification JSON output remains substantially above the base model after Stage 2, although Stage 1 has the highest validity."
+  }
+}

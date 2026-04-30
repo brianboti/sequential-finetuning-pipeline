@@ -5,11 +5,11 @@ project:
 
 models:
   student_base: microsoft/Phi-3.5-mini-instruct
-  teacher: meta-llama/Llama-3.1-70B-Instruct
-  judge: meta-llama/Llama-3.1-70B-Instruct
+  teacher: llama-3.3-70b-instruct-awq
+  judge: llama-3.3-70b-instruct-awq
 
 data:
-  alpaca_source: tatsu-lab/alpaca
+  alpaca_source: yahma/alpaca-cleaned
   alpaca_source_split: train
   alpaca_train_path: data/processed/alpaca_train_smoke.jsonl
   alpaca_eval_path: data/eval/alpaca_eval_smoke.jsonl
@@ -18,19 +18,14 @@ data:
   json_train_path: data/processed/json_instruct_train_smoke.jsonl
   json_eval_path: data/eval/json_eval_smoke.jsonl
   json_eval_size: 2
+  json_train_per_task: 1
+  json_eval_per_task: 1
 
 lora:
   r: 16
   alpha: 32
   dropout: 0.05
-  target_modules:
-    - q_proj
-    - k_proj
-    - v_proj
-    - o_proj
-    - gate_proj
-    - up_proj
-    - down_proj
+  target_modules: all-linear
 
 training:
   stage1:
@@ -40,20 +35,28 @@ training:
     per_device_train_batch_size: 2
     gradient_accumulation_steps: 2
     max_seq_length: 512
+    warmup_ratio: 0.03
+    lr_scheduler_type: cosine
     logging_steps: 10
     save_steps: 100
+    save_total_limit: 2
+    optim: paged_adamw_8bit
     bf16: true
     gradient_checkpointing: true
     report_to: []
   stage2:
     output_dir: outputs/checkpoint_2_teacher_json_smoke
-    learning_rate: 1.0e-5
+    learning_rate: 2.0e-5
     num_train_epochs: 1
     per_device_train_batch_size: 2
     gradient_accumulation_steps: 2
     max_seq_length: 512
+    warmup_ratio: 0.03
+    lr_scheduler_type: cosine
     logging_steps: 10
     save_steps: 100
+    save_total_limit: 2
+    optim: paged_adamw_8bit
     bf16: true
     gradient_checkpointing: true
     report_to: []
@@ -65,6 +68,8 @@ generation:
   top_p: 1.0
 
 prompts:
+  sft_training: prompts/sft_training_example.jinja2
+  student_inference: prompts/student_inference.jinja2
   teacher_generation: prompts/teacher_json_generation.jinja2
   judge_pairwise: prompts/judge_pairwise.jinja2
   student_system: prompts/student_formatting_system.txt

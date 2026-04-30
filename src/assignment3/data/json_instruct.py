@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from assignment3.evaluation.json_metrics import matches_schema
 from assignment3.utils.io import read_jsonl, write_jsonl
-from assignment3.utils.json_utils import is_valid_json
+from assignment3.utils.json_utils import canonical_json, parse_json_strict
 from assignment3.utils.prompting import render_template
 
 
@@ -22,7 +23,7 @@ class TeacherClient:
 
         self.client = OpenAI(
             api_key=os.getenv("OPENAI_API_KEY"),
-            base_url=os.getenv("OPENAI_BASE_URL") or None,
+            base_url=os.getenv("OPENAI_BASE_URL") or os.getenv("UTSA_BASE_URL") or None,
         )
 
     def generate_json(self, system_prompt: str, user_prompt: str) -> str:
@@ -58,13 +59,18 @@ def split_seed_prompts(
 
 
 def normalize_json_example(seed_row: dict[str, Any], output_text: str) -> dict[str, Any]:
+    # Store a canonical JSON string so the SFT target itself is always valid JSON.
+    parsed_output = parse_json_strict(output_text)
+    if not matches_schema(parsed_output, seed_row.get("schema")):
+        raise ValueError(f"Output for {seed_row['prompt_id']} does not match the required schema.")
+    normalized_output = canonical_json(parsed_output)
     return {
         "prompt_id": seed_row["prompt_id"],
         "task_type": seed_row["task_type"],
         "instruction": seed_row["instruction"].strip(),
         "input": str(seed_row.get("input", "")).strip(),
         "schema": seed_row.get("schema"),
-        "output": output_text.strip(),
+        "output": normalized_output,
         "metadata": seed_row.get("metadata", {}),
     }
 
@@ -92,7 +98,11 @@ def build_json_instruct_dataset(
         "Return only valid JSON with no surrounding commentary."
     )
 
+    invalid_json_generations = 0
+    invalid_schema_generations = 0
+
     def materialize(dataset_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        nonlocal invalid_json_generations, invalid_schema_generations
         materialized: list[dict[str, Any]] = []
         for row in dataset_rows:
             if use_reference_output:
@@ -102,9 +112,16 @@ def build_json_instruct_dataset(
                 teacher_output = ""
                 for _ in range(max_regenerations):
                     candidate = client.generate_json(system_prompt, prompt)
-                    if is_valid_json(candidate):
-                        teacher_output = candidate
-                        break
+                    try:
+                        parsed_candidate = parse_json_strict(candidate)
+                    except ValueError:
+                        invalid_json_generations += 1
+                        continue
+                    if not matches_schema(parsed_candidate, row.get("schema")):
+                        invalid_schema_generations += 1
+                        continue
+                    teacher_output = candidate
+                    break
                 if not teacher_output:
                     raise ValueError(f"Failed to generate valid JSON for {row['prompt_id']}.")
             materialized.append(normalize_json_example(row, teacher_output))
@@ -117,7 +134,14 @@ def build_json_instruct_dataset(
     ]
     write_jsonl(train_path, train_examples)
     write_jsonl(eval_path, eval_examples)
+    task_counts: dict[str, int] = {}
+    for row in train_examples:
+        task_type = str(row["task_type"])
+        task_counts[task_type] = task_counts.get(task_type, 0) + 1
     return {
         "train_examples": len(train_examples),
         "eval_examples": len(eval_examples),
+        "train_examples_by_task_type": task_counts,
+        "invalid_teacher_json_generations_discarded": invalid_json_generations,
+        "invalid_teacher_schema_generations_discarded": invalid_schema_generations,
     }

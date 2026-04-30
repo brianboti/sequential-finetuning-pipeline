@@ -1,4 +1,13 @@
 {
-  "train_examples": 3,
-  "eval_examples": 2
+  "train_examples": 981,
+  "eval_examples": 100,
+  "train_examples_by_task_type": {
+    "json_extraction": 196,
+    "tool_call_argument_generation": 200,
+    "schema_constrained_generation": 200,
+    "exact_label_classification": 200,
+    "json_repair": 185
+  },
+  "invalid_teacher_json_generations_discarded": 19,
+  "invalid_teacher_schema_generations_discarded": 0
 }

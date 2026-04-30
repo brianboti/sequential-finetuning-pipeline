@@ -22,6 +22,7 @@ def main() -> None:
         output_dir=resolve_path(config, stage_cfg["output_dir"]),
         lora_config=config["lora"],
         training_config=stage_cfg,
+        prompt_template_path=resolve_path(config, config["prompts"]["sft_training"]),
     )
     print(metrics)
 

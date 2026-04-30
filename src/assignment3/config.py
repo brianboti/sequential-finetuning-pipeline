@@ -18,12 +18,20 @@ def load_config(path: str | Path) -> dict[str, Any]:
     config_path = Path(path)
     if not config_path.is_absolute():
         config_path = project_root() / config_path
+    config_path = config_path.resolve()
     with config_path.open("r", encoding="utf-8") as handle:
         config = yaml.safe_load(handle)
     if not isinstance(config, dict):
         raise ValueError(f"Config at {config_path} did not deserialize to a mapping.")
     config.setdefault("project", {})
-    config["project"].setdefault("root_dir", str(project_root(config_path.parent)))
+    configured_root = config["project"].get("root_dir")
+    if configured_root in (None, "", "."):
+        config["project"]["root_dir"] = str(project_root(config_path.parent))
+    else:
+        root_path = Path(configured_root)
+        if not root_path.is_absolute():
+            root_path = (config_path.parent / root_path).resolve()
+        config["project"]["root_dir"] = str(root_path)
     return config
 
 

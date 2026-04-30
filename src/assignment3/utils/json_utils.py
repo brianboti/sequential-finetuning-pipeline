@@ -4,6 +4,10 @@ import json
 from typing import Any
 
 
+def parse_json_strict(text: str) -> Any:
+    return json.loads(text)
+
+
 def parse_json(text: str) -> Any:
     try:
         return json.loads(text)
@@ -17,6 +21,14 @@ def parse_json(text: str) -> Any:
 def is_valid_json(text: str) -> bool:
     try:
         parse_json(text)
+        return True
+    except json.JSONDecodeError:
+        return False
+
+
+def is_strict_valid_json(text: str) -> bool:
+    try:
+        parse_json_strict(text)
         return True
     except json.JSONDecodeError:
         return False

@@ -353,7 +353,7 @@ GENERATORS = {
 
 
 def generate_json_seed_rows(
-    train_per_task: int = 50,
+    train_per_task: int = 200,
     eval_per_task: int = 20,
     seed: int = 42,
 ) -> list[dict[str, Any]]:
